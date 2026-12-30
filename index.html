@@ -107,23 +107,24 @@
 
         <!-- Source Selector Pills -->
         <div class="source-pills" role="tablist" aria-label="مصدر البحث">
-          <button type="button" class="source-pill active" data-source="archive" id="src-archive">أرشيف الإنترنت (MP3)</button>
+          <button type="button" class="source-pill active" data-source="all" id="src-all">الكل (الأفضل)</button>
+          <button type="button" class="source-pill" data-source="itunes" id="src-itunes">الأغاني الرسمية (معاينة)</button>
+          <button type="button" class="source-pill" data-source="archive" id="src-archive">أرشيف الموسيقى (MP3)</button>
           <button type="button" class="source-pill" data-source="audius" id="src-audius">Audius (كاملة)</button>
-          <button type="button" class="source-pill" data-source="itunes" id="src-itunes">iTunes (معاينة 30ث)</button>
         </div>
 
         <!-- Quick Suggestions -->
         <div class="suggestion-row" aria-label="اقتراحات بحث سريعة">
+          <button type="button" class="suggestion-chip" data-q="Samara">Samara</button>
+          <button type="button" class="suggestion-chip" data-q="Balti">Balti</button>
+          <button type="button" class="suggestion-chip" data-q="فيروز">فيروز</button>
+          <button type="button" class="suggestion-chip" data-q="عمرو دياب">عمرو دياب</button>
           <button type="button" class="suggestion-chip" data-q="عود">عود</button>
           <button type="button" class="suggestion-chip" data-q="تقاسيم">تقاسيم</button>
-          <button type="button" class="suggestion-chip" data-q="فيروز">فيروز</button>
-          <button type="button" class="suggestion-chip" data-q="ناي">ناي</button>
-          <button type="button" class="suggestion-chip" data-q="Ambient">Ambient</button>
-          <button type="button" class="suggestion-chip" data-q="Lo-Fi">Lo-Fi</button>
         </div>
 
         <p class="source-hint" id="source-hint">
-          مقاطع صوتية كاملة بصيغة MP3 قابلة للتحميل المباشر والحفظ بدون إنترنت.
+          يبحث في جميع المصادر معاً ويعرض أغاني الفنانين الرسمية مع المعاينة والروابط، والمقاطع الكاملة القابلة للتحميل بدون إنترنت.
         </p>
 
         <div class="inline-feedback" id="online-search-feedback" hidden role="status"></div>

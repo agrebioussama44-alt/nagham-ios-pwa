@@ -126,7 +126,7 @@
   let toastTimer = null;
 
   // Online search state
-  let activeSource = 'archive'; // archive | audius | itunes
+  let activeSource = 'all'; // all | itunes | archive | audius
   let onlineResults = [];
   const archiveFileCache = new Map();
   const downloadingIds = new Set();
@@ -610,9 +610,10 @@
 
   // ---------- Online Search Engines ----------
   const SOURCE_HINTS = {
-    archive: 'مقاطع صوتية كاملة بصيغة MP3 قابلة للتحميل المباشر والحفظ بدون إنترنت.',
+    all: 'يبحث في جميع المصادر معاً ويعرض أغاني الفنانين الرسمية مع المعاينة والروابط، والمقاطع الكاملة القابلة للتحميل بدون إنترنت.',
+    itunes: 'نتائج رسمية لأغلب الفنانين العرب والعالميين (معاينة 30ث + فتح الأغنية كاملة على Apple Music / Spotify / YouTube).',
+    archive: 'مقاطع موسيقية كاملة بصيغة MP3 مرتّبة حسب الأكثر تحميلاً، قابلة للحفظ بدون إنترنت.',
     audius: 'أغانٍ كاملة من فنانين مستقلين؛ يدعم البث للجميع والتحميل للمقاطع المتاحة من الفنان.',
-    itunes: 'بحث سريع في أشهر الأغاني العربية والعالمية للاستماع إلى معاينة 30 ثانية عبر الإنترنت.',
   };
 
   sourcePills.forEach((pill) => {
@@ -622,6 +623,7 @@
       sourceHint.textContent = SOURCE_HINTS[activeSource];
       const q = onlineSearchInput.value.trim();
       if (q) runOnlineSearch(q);
+      else if (activeSource === 'audius') loadAudiusTrending();
       else {
         onlineResults = [];
         onlineResultsList.innerHTML = '';
@@ -650,12 +652,25 @@
 
   async function searchArchive(query) {
     const cleanQ = query.replace(/[()"]/g, ' ').trim();
-    const expr = `mediatype:audio AND format:MP3 AND (${cleanQ})`;
-    const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(expr)}&fl[]=identifier&fl[]=title&fl[]=creator&rows=18&output=json`;
+    // Filter for real music recordings and sort by popularity instead of returning lectures/podcasts
+    const expr = `mediatype:audio AND format:MP3 AND subject:(music OR song OR arabic OR موسيقى OR أغنية OR اغاني OR طرب) AND (${cleanQ})`;
+    const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(expr)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=downloads&sort[]=downloads+desc&rows=12&output=json`;
     const res = await fetch(url);
     if (!res.ok) throw new Error('ARCHIVE_ERR');
     const data = await res.json();
-    const docs = (data.response && data.response.docs) || [];
+    let docs = (data.response && data.response.docs) || [];
+
+    // Fallback to broader MP3 query if strict music subject returned nothing
+    if (docs.length === 0) {
+      const broadExpr = `mediatype:audio AND format:MP3 AND (${cleanQ})`;
+      const broadUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(broadExpr)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=downloads&sort[]=downloads+desc&rows=10&output=json`;
+      const broadRes = await fetch(broadUrl);
+      if (broadRes.ok) {
+        const broadData = await broadRes.json();
+        docs = (broadData.response && broadData.response.docs) || [];
+      }
+    }
+
     return docs
       .filter((d) => d.identifier && d.title)
       .map((d) => ({
@@ -663,13 +678,14 @@
         source: 'archive',
         identifier: d.identifier,
         title: Array.isArray(d.title) ? d.title[0] : String(d.title),
-        artist: Array.isArray(d.creator) ? d.creator[0] : (d.creator || 'أرشيف الإنترنت'),
+        artist: Array.isArray(d.creator) ? d.creator[0] : (d.creator || 'أرشيف الموسيقى'),
         duration: 0,
         coverUrl: `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`,
         downloadable: true,
-        streamUrl: null, // resolved lazily via metadata API
+        streamUrl: null,
         downloadUrl: null,
         mimeType: 'audio/mpeg',
+        officialUrl: `https://archive.org/details/${encodeURIComponent(d.identifier)}`,
       }));
   }
 
@@ -682,7 +698,6 @@
     const data = await res.json();
     const files = (data.result || []).filter((f) => f && f.name && /\.mp3$/i.test(f.name) && !/_sample/i.test(f.name));
     if (files.length === 0) throw new Error('NO_MP3');
-    // Prefer standard VBR MP3 or first MP3 file
     const chosen = files.find((f) => String(f.format || '').includes('VBR MP3')) || files[0];
     const encodedName = chosen.name.split('/').map(encodeURIComponent).join('/');
     const url = `https://archive.org/download/${encodeURIComponent(item.identifier)}/${encodedName}`;
@@ -695,15 +710,10 @@
     return meta;
   }
 
-  async function searchAudius(query) {
-    const url = `https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(query)}&app_name=nagham`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('AUDIUS_ERR');
-    const data = await res.json();
-    const items = (data && data.data) || [];
+  function mapAudiusTracks(items) {
     return items
       .filter((t) => t && t.id && t.is_streamable !== false)
-      .slice(0, 18)
+      .slice(0, 14)
       .map((t) => ({
         onlineId: `audius:${t.id}`,
         source: 'audius',
@@ -718,26 +728,92 @@
       }));
   }
 
-  async function searchItunes(query) {
-    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=18`;
+  async function searchAudius(query) {
+    const url = `https://discoveryprovider.audius.co/v1/tracks/search?query=${encodeURIComponent(query)}&app_name=nagham`;
     const res = await fetch(url);
-    if (!res.ok) throw new Error('ITUNES_ERR');
+    if (!res.ok) throw new Error('AUDIUS_ERR');
     const data = await res.json();
-    const items = (data && data.results) || [];
-    return items
-      .filter((t) => t && t.previewUrl)
-      .map((t) => ({
-        onlineId: `itunes:${t.trackId}`,
-        source: 'itunes',
-        title: t.trackName || 'أغنية',
-        artist: t.artistName || 'فنان',
-        duration: 30,
-        coverUrl: (t.artworkUrl100 || '').replace('100x100bb', '300x300bb') || DEFAULT_COVER,
-        downloadable: false,
-        streamUrl: t.previewUrl,
-        downloadUrl: null,
-        mimeType: 'audio/mp4',
-      }));
+    return mapAudiusTracks((data && data.data) || []);
+  }
+
+  async function loadAudiusTrending() {
+    onlineSearchFeedback.hidden = true;
+    onlineSearchEmpty.hidden = true;
+    onlineResultsList.innerHTML = '';
+    onlineSearchLoading.hidden = false;
+    try {
+      const res = await fetch('https://discoveryprovider.audius.co/v1/tracks/trending?limit=12&app_name=nagham');
+      if (!res.ok) throw new Error('TREND_ERR');
+      const data = await res.json();
+      onlineResults = mapAudiusTracks((data && data.data) || []);
+      renderOnlineResults();
+    } catch {
+      onlineSearchEmpty.hidden = false;
+    } finally {
+      onlineSearchLoading.hidden = true;
+    }
+  }
+
+  function mapItunesTrack(t) {
+    return {
+      onlineId: `itunes:${t.trackId}`,
+      source: 'itunes',
+      title: t.trackName || 'أغنية',
+      artist: t.artistName || 'فنان',
+      duration: 30,
+      coverUrl: (t.artworkUrl100 || '').replace('100x100bb', '300x300bb') || DEFAULT_COVER,
+      downloadable: false,
+      streamUrl: t.previewUrl,
+      downloadUrl: null,
+      mimeType: 'audio/mp4',
+      officialUrl: t.trackViewUrl || null,
+    };
+  }
+
+  async function searchItunes(query) {
+    // Run artist lookup + song search in parallel against Tunisia/regional catalog for accurate artist hits
+    const songUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&country=TN&media=music&entity=song&limit=16`;
+    const artistUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&country=TN&entity=musicArtist&limit=1`;
+    const [songRes, artistRes] = await Promise.allSettled([fetch(songUrl), fetch(artistUrl)]);
+
+    const combined = [];
+    const seen = new Set();
+    const pushUnique = (t) => {
+      if (!t || !t.trackId || !t.previewUrl || seen.has(t.trackId)) return;
+      seen.add(t.trackId);
+      combined.push(mapItunesTrack(t));
+    };
+
+    // Prioritize top songs by matching artist name (e.g. searching "Samara" or "Balti")
+    if (artistRes.status === 'fulfilled' && artistRes.value.ok) {
+      try {
+        const aData = await artistRes.value.json();
+        const artist = aData.results && aData.results[0];
+        if (artist && artist.artistId && artist.artistName) {
+          const normQ = query.trim().toLowerCase();
+          const normA = artist.artistName.trim().toLowerCase();
+          if (normA.includes(normQ) || normQ.includes(normA)) {
+            const lookupRes = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(artist.artistId)}&country=TN&entity=song&limit=15`);
+            if (lookupRes.ok) {
+              const lData = await lookupRes.json();
+              (lData.results || []).slice(1).forEach(pushUnique);
+            }
+          }
+        }
+      } catch {
+        // Continue with song search results
+      }
+    }
+
+    if (songRes.status === 'fulfilled' && songRes.value.ok) {
+      const sData = await songRes.value.json();
+      (sData.results || []).forEach(pushUnique);
+    }
+
+    if (combined.length === 0 && songRes.status !== 'fulfilled') {
+      throw new Error('ITUNES_ERR');
+    }
+    return combined.slice(0, 18);
   }
 
   async function runOnlineSearch(query) {
@@ -748,17 +824,29 @@
     onlineSearchBtn.disabled = true;
 
     try {
-      if (activeSource === 'archive') {
+      if (activeSource === 'all') {
+        const [itunesR, archiveR, audiusR] = await Promise.allSettled([
+          searchItunes(query),
+          searchArchive(query),
+          searchAudius(query),
+        ]);
+        const list = [];
+        if (archiveR.status === 'fulfilled') list.push(...archiveR.value.slice(0, 8));
+        if (audiusR.status === 'fulfilled') list.push(...audiusR.value.slice(0, 8));
+        if (itunesR.status === 'fulfilled') list.push(...itunesR.value.slice(0, 12));
+        onlineResults = list;
+      } else if (activeSource === 'archive') {
         onlineResults = await searchArchive(query);
       } else if (activeSource === 'audius') {
         onlineResults = await searchAudius(query);
       } else {
         onlineResults = await searchItunes(query);
       }
+
       renderOnlineResults();
       if (onlineResults.length === 0) {
         onlineSearchEmpty.hidden = false;
-        setInlineFeedback(onlineSearchFeedback, 'error', 'لم نجد نتائج لهذا البحث. جرّب كلمة أخرى أو غيّر مصدر البحث.');
+        setInlineFeedback(onlineSearchFeedback, 'error', 'لم نجد نتائج لهذا البحث. جرّب كتابة الاسم بالإنجليزية أو العربية.');
       }
     } catch {
       onlineResults = [];
@@ -774,110 +862,168 @@
     }
   }
 
+  function createOnlineResultRow(item) {
+    const li = document.createElement('li');
+    const isCurrent = currentStreamItem && currentStreamItem.onlineId === item.onlineId;
+    const isPlaying = isCurrent && !audio.paused;
+    const saved = isSavedOnlineId(item.onlineId);
+    const isBusy = downloadingIds.has(item.onlineId);
+
+    li.className = `track-row online-row-wrap${isCurrent ? ' is-current' : ''}${isPlaying ? ' is-playing' : ''}`;
+
+    const topRow = document.createElement('div');
+    topRow.className = 'online-row-top';
+
+    const mainBtn = document.createElement('button');
+    mainBtn.type = 'button';
+    mainBtn.className = 'track-main';
+    mainBtn.setAttribute('aria-label', `استماع إلى ${item.title}`);
+    mainBtn.addEventListener('click', () => {
+      if (isCurrent) togglePlayPause();
+      else playOnlineItem(item);
+    });
+
+    const coverWrap = document.createElement('div');
+    coverWrap.className = 'track-cover-wrap';
+    const img = document.createElement('img');
+    img.className = 'track-cover';
+    img.src = item.coverUrl || DEFAULT_COVER;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.onerror = () => { img.src = DEFAULT_COVER; };
+    coverWrap.appendChild(img);
+
+    if (isCurrent) {
+      const bars = document.createElement('div');
+      bars.className = 'playing-bars';
+      bars.innerHTML = '<span></span><span></span><span></span>';
+      coverWrap.appendChild(bars);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'track-info';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'track-title';
+    titleEl.textContent = item.title;
+
+    const metaEl = document.createElement('span');
+    metaEl.className = 'track-meta';
+    const artistSpan = document.createElement('span');
+    artistSpan.textContent = item.artist;
+    metaEl.appendChild(artistSpan);
+
+    if (item.duration > 0) {
+      const dot = document.createElement('span');
+      dot.className = 'track-meta-dot';
+      dot.textContent = '•';
+      const dur = document.createElement('span');
+      dur.className = 'tabular';
+      dur.textContent = formatTime(item.duration);
+      metaEl.append(dot, dur);
+    }
+
+    const badge = document.createElement('span');
+    if (saved) {
+      badge.className = 'result-badge saved';
+      badge.textContent = 'محفوظة';
+    } else if (item.source === 'itunes') {
+      badge.className = 'result-badge preview';
+      badge.textContent = 'رسمية • معاينة 30ث';
+    } else if (item.downloadable) {
+      badge.className = 'result-badge';
+      badge.textContent = item.source === 'archive' ? 'كاملة • MP3' : 'كاملة • تحميل متاح';
+    } else {
+      badge.className = 'result-badge preview';
+      badge.textContent = 'كاملة • استماع فقط';
+    }
+
+    info.append(titleEl, metaEl, badge);
+    mainBtn.append(coverWrap, info);
+
+    const actions = document.createElement('div');
+    actions.className = 'track-actions';
+
+    if (item.downloadable) {
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = `dl-pill-btn${saved ? ' is-saved' : ''}`;
+      dlBtn.disabled = isBusy;
+      dlBtn.textContent = saved ? 'في المكتبة' : (isBusy ? 'جارٍ الحفظ...' : 'تحميل');
+      dlBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (saved) {
+          const existing = tracks.find((t) => t.onlineId === item.onlineId);
+          if (existing) {
+            switchTab('library');
+            playTrack(existing.id);
+          }
+        } else {
+          downloadOnlineItem(item, dlBtn);
+        }
+      });
+      actions.appendChild(dlBtn);
+    }
+
+    topRow.append(mainBtn, actions);
+    li.appendChild(topRow);
+
+    // For official copyrighted songs, provide one-tap links to open the full song in official apps
+    if (item.source === 'itunes') {
+      const linksRow = document.createElement('div');
+      linksRow.className = 'official-links';
+      const searchStr = encodeURIComponent(`${item.artist} ${item.title}`);
+
+      const linkSpecs = [];
+      if (item.officialUrl) linkSpecs.push(['Apple Music', item.officialUrl]);
+      linkSpecs.push(['Spotify', `https://open.spotify.com/search/${searchStr}`]);
+      linkSpecs.push(['YouTube Music', `https://music.youtube.com/search?q=${searchStr}`]);
+
+      linkSpecs.forEach(([label, href]) => {
+        const a = document.createElement('a');
+        a.className = 'official-link';
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = `${label} ↗`;
+        linksRow.appendChild(a);
+      });
+      li.appendChild(linksRow);
+    }
+
+    return li;
+  }
+
+  function appendGroupHeading(text) {
+    const h = document.createElement('li');
+    h.className = 'search-group-heading';
+    h.textContent = text;
+    onlineResultsList.appendChild(h);
+  }
+
   function renderOnlineResults() {
     onlineResultsList.innerHTML = '';
-    onlineResults.forEach((item) => {
-      const li = document.createElement('li');
-      const isCurrent = currentStreamItem && currentStreamItem.onlineId === item.onlineId;
-      const isPlaying = isCurrent && !audio.paused;
-      const saved = isSavedOnlineId(item.onlineId);
-      const isBusy = downloadingIds.has(item.onlineId);
 
-      li.className = `track-row${isCurrent ? ' is-current' : ''}${isPlaying ? ' is-playing' : ''}`;
+    if (activeSource === 'all') {
+      const downloadable = onlineResults.filter((r) => r.downloadable);
+      const streamingOnly = onlineResults.filter((r) => !r.downloadable);
 
-      const mainBtn = document.createElement('button');
-      mainBtn.type = 'button';
-      mainBtn.className = 'track-main';
-      mainBtn.setAttribute('aria-label', `استماع إلى ${item.title}`);
-      mainBtn.addEventListener('click', () => {
-        if (isCurrent) togglePlayPause();
-        else playOnlineItem(item);
-      });
-
-      const coverWrap = document.createElement('div');
-      coverWrap.className = 'track-cover-wrap';
-      const img = document.createElement('img');
-      img.className = 'track-cover';
-      img.src = item.coverUrl || DEFAULT_COVER;
-      img.alt = '';
-      img.loading = 'lazy';
-      img.onerror = () => { img.src = DEFAULT_COVER; };
-      coverWrap.appendChild(img);
-
-      if (isCurrent) {
-        const bars = document.createElement('div');
-        bars.className = 'playing-bars';
-        bars.innerHTML = '<span></span><span></span><span></span>';
-        coverWrap.appendChild(bars);
+      if (streamingOnly.length > 0) {
+        appendGroupHeading(`الأغاني الرسمية والبث (${streamingOnly.length})`);
+        // Put iTunes official songs first in this group so artist hits like Samara appear right at top
+        const ordered = [
+          ...streamingOnly.filter((r) => r.source === 'itunes'),
+          ...streamingOnly.filter((r) => r.source !== 'itunes'),
+        ];
+        ordered.forEach((item) => onlineResultsList.appendChild(createOnlineResultRow(item)));
       }
-
-      const info = document.createElement('div');
-      info.className = 'track-info';
-      const titleEl = document.createElement('span');
-      titleEl.className = 'track-title';
-      titleEl.textContent = item.title;
-
-      const metaEl = document.createElement('span');
-      metaEl.className = 'track-meta';
-      const artistSpan = document.createElement('span');
-      artistSpan.textContent = item.artist;
-      metaEl.appendChild(artistSpan);
-
-      if (item.duration > 0) {
-        const dot = document.createElement('span');
-        dot.className = 'track-meta-dot';
-        dot.textContent = '•';
-        const dur = document.createElement('span');
-        dur.className = 'tabular';
-        dur.textContent = formatTime(item.duration);
-        metaEl.append(dot, dur);
+      if (downloadable.length > 0) {
+        appendGroupHeading(`مقاطع كاملة قابلة للتحميل بدون إنترنت (${downloadable.length})`);
+        downloadable.forEach((item) => onlineResultsList.appendChild(createOnlineResultRow(item)));
       }
+      return;
+    }
 
-      const badge = document.createElement('span');
-      if (saved) {
-        badge.className = 'result-badge saved';
-        badge.textContent = 'محفوظة';
-      } else if (item.source === 'itunes') {
-        badge.className = 'result-badge preview';
-        badge.textContent = 'معاينة 30ث';
-      } else if (item.downloadable) {
-        badge.className = 'result-badge';
-        badge.textContent = 'كاملة • MP3';
-      } else {
-        badge.className = 'result-badge preview';
-        badge.textContent = 'استماع فقط';
-      }
-
-      info.append(titleEl, metaEl, badge);
-      mainBtn.append(coverWrap, info);
-
-      const actions = document.createElement('div');
-      actions.className = 'track-actions';
-
-      if (item.downloadable) {
-        const dlBtn = document.createElement('button');
-        dlBtn.type = 'button';
-        dlBtn.className = `dl-pill-btn${saved ? ' is-saved' : ''}`;
-        dlBtn.disabled = isBusy;
-        dlBtn.textContent = saved ? 'في المكتبة' : (isBusy ? 'جارٍ الحفظ...' : 'تحميل');
-        dlBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (saved) {
-            const existing = tracks.find((t) => t.onlineId === item.onlineId);
-            if (existing) {
-              switchTab('library');
-              playTrack(existing.id);
-            }
-          } else {
-            downloadOnlineItem(item, dlBtn);
-          }
-        });
-        actions.appendChild(dlBtn);
-      }
-
-      li.append(mainBtn, actions);
-      onlineResultsList.appendChild(li);
-    });
+    onlineResults.forEach((item) => onlineResultsList.appendChild(createOnlineResultRow(item)));
   }
 
   async function playOnlineItem(item) {

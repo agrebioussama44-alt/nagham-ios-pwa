@@ -1018,6 +1018,61 @@ img {
   cursor: wait;
 }
 
+.search-group-heading {
+  list-style: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding: 10px 4px 2px;
+}
+
+.search-group-heading:first-child {
+  padding-top: 2px;
+}
+
+.online-row-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.online-row-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.official-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.official-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.official-link:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--accent-soft);
+}
+
 .tab-item {
   display: flex;
   flex-direction: column;
