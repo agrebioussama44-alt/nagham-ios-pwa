@@ -1,0 +1,28 @@
+{
+  "name": "نغم — مشغل الأغاني للآيفون",
+  "short_name": "نغم",
+  "description": "مشغل موسيقى يعمل بدون إنترنت للآيفون مع إمكانية تحميل الملفات الصوتية من روابط مباشرة واستيرادها من تطبيق الملفات.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F0F12",
+  "theme_color": "#0F0F12",
+  "categories": ["music", "entertainment", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

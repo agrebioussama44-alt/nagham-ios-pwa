@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <title>نغم — بحث وتحميل وتشغيل الأغاني للآيفون</title>
+  <meta name="description" content="تطبيق ويب للآيفون يتيح لك البحث عن الأغاني والمقاطع الصوتية عبر الإنترنت وتحميلها والاستماع إليها بدون إنترنت." />
+
+  <!-- iOS Web App / PWA Meta -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="نغم" />
+  <meta name="theme-color" content="#0F0F12" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#F7F6F4" media="(prefers-color-scheme: light)" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./icons/favicon.png" />
+
+  <!-- Arabic Typography with clean system fallback -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar" id="app-topbar">
+      <div class="topbar-inner">
+        <div class="brand-group">
+          <img src="./icons/icon-192.png" alt="شعار نغم" class="brand-logo" />
+          <div>
+            <h1 class="page-title" id="page-title">المكتبة</h1>
+            <p class="page-subtitle" id="page-subtitle">محفوظة على جهازك بدون إنترنت</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="theme-toggle-btn" aria-label="تبديل المظهر" title="تبديل المظهر">
+          <svg id="theme-icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg id="theme-icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scroll Area -->
+    <main class="main-content" id="main-content">
+      <!-- TAB 1: Library -->
+      <section class="tab-view active" id="view-library" aria-label="المكتبة">
+        <div class="library-controls">
+          <div class="search-field">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input type="search" id="search-input" placeholder="ابحث داخل مكتبتك المحفوظة..." autocomplete="off" />
+          </div>
+          <button type="button" class="primary-action-btn" id="quick-play-all-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <path d="M8 5.14v14l11-7-11-7z"></path>
+            </svg>
+            <span>تشغيل الكل</span>
+          </button>
+        </div>
+
+        <div class="track-list-header">
+          <span id="library-count-label">0 مقاطع</span>
+          <span id="storage-usage-label" class="muted-meta">0 MB</span>
+        </div>
+
+        <ul class="track-list" id="track-list" aria-label="قائمة المقاطع الصوتية"></ul>
+
+        <div class="empty-state" id="library-empty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18V5l12-2v13"></path>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="16" r="3"></circle>
+            </svg>
+          </div>
+          <p class="empty-title" id="library-empty-title">لا توجد مقاطع مطابقة</p>
+          <p class="empty-desc" id="library-empty-desc">ابحث عن أغنية جديدة عبر الإنترنت من تبويب «بحث» أو أضف ملفاً صوتياً.</p>
+          <button type="button" class="secondary-btn" id="go-to-search-btn">ابحث عبر الإنترنت</button>
+        </div>
+      </section>
+
+      <!-- TAB 2: Online Search & Download -->
+      <section class="tab-view" id="view-search" aria-label="بحث عبر الإنترنت">
+        <form id="online-search-form" class="library-controls" novalidate>
+          <div class="search-field">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input type="search" id="online-search-input" placeholder="اكتب اسم أغنية أو فنان..." autocomplete="off" required />
+          </div>
+          <button type="submit" class="primary-action-btn" id="online-search-btn">
+            <span>بحث</span>
+          </button>
+        </form>
+
+        <!-- Source Selector Pills -->
+        <div class="source-pills" role="tablist" aria-label="مصدر البحث">
+          <button type="button" class="source-pill active" data-source="archive" id="src-archive">أرشيف الإنترنت (MP3)</button>
+          <button type="button" class="source-pill" data-source="audius" id="src-audius">Audius (كاملة)</button>
+          <button type="button" class="source-pill" data-source="itunes" id="src-itunes">iTunes (معاينة 30ث)</button>
+        </div>
+
+        <!-- Quick Suggestions -->
+        <div class="suggestion-row" aria-label="اقتراحات بحث سريعة">
+          <button type="button" class="suggestion-chip" data-q="عود">عود</button>
+          <button type="button" class="suggestion-chip" data-q="تقاسيم">تقاسيم</button>
+          <button type="button" class="suggestion-chip" data-q="فيروز">فيروز</button>
+          <button type="button" class="suggestion-chip" data-q="ناي">ناي</button>
+          <button type="button" class="suggestion-chip" data-q="Ambient">Ambient</button>
+          <button type="button" class="suggestion-chip" data-q="Lo-Fi">Lo-Fi</button>
+        </div>
+
+        <p class="source-hint" id="source-hint">
+          مقاطع صوتية كاملة بصيغة MP3 قابلة للتحميل المباشر والحفظ بدون إنترنت.
+        </p>
+
+        <div class="inline-feedback" id="online-search-feedback" hidden role="status"></div>
+
+        <div class="search-loading" id="online-search-loading" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>جارٍ البحث عبر الإنترنت...</span>
+        </div>
+
+        <ul class="track-list" id="online-results-list" aria-label="نتائج البحث"></ul>
+
+        <div class="empty-state" id="online-search-empty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+          </div>
+          <p class="empty-title">ابحث عن أي مقطع صوتي</p>
+          <p class="empty-desc">اختر مصدراً بالأعلى أو اضغط على أحد الاقتراحات للاستماع والتحميل المباشر داخل مكتبتك.</p>
+        </div>
+      </section>
+
+      <!-- TAB 3: Download & Import -->
+      <section class="tab-view" id="view-download" aria-label="تحميل واستيراد">
+        <div class="surface-card">
+          <div class="card-heading">
+            <div class="card-icon accent">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+            </div>
+            <div>
+              <h2>تحميل من رابط مباشر</h2>
+              <p>أدخل رابط ملف صوتي مباشر (MP3, M4A, WAV, OGG, FLAC)</p>
+            </div>
+          </div>
+
+          <form id="download-form" class="form-stack" novalidate>
+            <label class="field-label" for="audio-url-input">
+              <span>رابط الملف الصوتي</span>
+              <input
+                type="url"
+                id="audio-url-input"
+                dir="ltr"
+                placeholder="https://example.com/song.mp3"
+                required
+              />
+            </label>
+
+            <div class="field-row">
+              <label class="field-label" for="audio-title-input">
+                <span>اسم الأغنية (اختياري)</span>
+                <input type="text" id="audio-title-input" placeholder="يُستخرج تلقائياً من الرابط" />
+              </label>
+              <label class="field-label" for="audio-artist-input">
+                <span>الفنان (اختياري)</span>
+                <input type="text" id="audio-artist-input" placeholder="غير معروف" />
+              </label>
+            </div>
+
+            <div class="progress-wrap" id="download-progress-wrap" hidden>
+              <div class="progress-meta">
+                <span id="download-status-text">جارٍ التحميل...</span>
+                <span id="download-percent-text" class="tabular">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="download-progress-fill"></div>
+              </div>
+            </div>
+
+            <div class="inline-feedback" id="download-feedback" hidden role="status"></div>
+
+            <button type="submit" class="primary-btn full-width" id="download-submit-btn">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>تحميل وحفظ بدون إنترنت</span>
+            </button>
+          </form>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-heading">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+            </div>
+            <div>
+              <h2>استيراد من تطبيق الملفات</h2>
+              <p>أضف أغنية أو عدة أغانٍ محفوظة على جهازك الآيفون مباشرة</p>
+            </div>
+          </div>
+
+          <input
+            type="file"
+            id="file-import-input"
+            accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac"
+            multiple
+            hidden
+          />
+
+          <button type="button" class="dropzone-btn" id="file-import-btn">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span class="dropzone-title">اختر ملفات صوتية من جهازك</span>
+            <span class="dropzone-hint">يدعم MP3 و M4A و WAV و OGG و FLAC</span>
+          </button>
+          <div class="inline-feedback" id="import-feedback" hidden role="status"></div>
+        </div>
+
+        <details class="surface-card guide-card" open>
+          <summary class="guide-summary">
+            <span>طريقة تثبيت «نغم» كتطبيق على الآيفون</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+          <ol class="guide-steps">
+            <li>افتح رابط التطبيق داخل متصفح <strong>Safari</strong> على الآيفون (وليس Chrome).</li>
+            <li>اضغط على زر <strong>المشاركة</strong> (المربع بسهم للأعلى) أسفل الشاشة.</li>
+            <li>اختر <strong>«إضافة إلى الشاشة الرئيسية»</strong> ثم اضغط <strong>«إضافة»</strong>.</li>
+            <li>افتح «نغم» من الشاشة الرئيسية ليظهر بدون أشرطة المتصفح مع دعم شاشة القفل.</li>
+          </ol>
+          <p class="guide-note">
+            ملاحظة: التطبيق يعتمد على مصادر مفتوحة ومسموح بها (Archive.org، Audius، ومعاينات iTunes) إضافةً إلى الروابط المباشرة والملفات المحلية. لا يدعم سحب الصوت من منصات محمية بحقوق النشر مثل YouTube أو Spotify.
+          </p>
+        </details>
+      </section>
+
+      <!-- TAB 4: Favorites -->
+      <section class="tab-view" id="view-favorites" aria-label="المفضلة">
+        <div class="track-list-header">
+          <span id="favorites-count-label">0 في المفضلة</span>
+        </div>
+        <ul class="track-list" id="favorites-list" aria-label="الأغاني المفضلة"></ul>
+        <div class="empty-state" id="favorites-empty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+          </div>
+          <p class="empty-title">قائمة المفضلة فارغة</p>
+          <p class="empty-desc">اضغط على أيقونة القلب بجانب أي أغنية لإضافتها هنا والوصول إليها بسرعة.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Mini Player -->
+    <div class="mini-player" id="mini-player" hidden role="region" aria-label="المشغل المصغر">
+      <div class="mini-progress-track">
+        <div class="mini-progress-fill" id="mini-progress-fill"></div>
+      </div>
+      <div class="mini-player-inner">
+        <button type="button" class="mini-info-btn" id="open-player-btn" aria-label="فتح المشغل الكامل">
+          <img id="mini-cover" src="./assets/cover_nagham.jpg" alt="" class="mini-cover" />
+          <div class="mini-meta">
+            <span class="mini-title" id="mini-title">لا يوجد مقطع</span>
+            <span class="mini-artist" id="mini-artist">—</span>
+          </div>
+        </button>
+        <div class="mini-controls">
+          <button type="button" class="mini-ctrl-btn" id="mini-play-btn" aria-label="تشغيل أو إيقاف">
+            <svg class="icon-play" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+              <path d="M8 5.14v14l11-7-11-7z"></path>
+            </svg>
+            <svg class="icon-pause" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" hidden>
+              <rect x="6" y="4" width="4" height="16" rx="1.2"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1.2"></rect>
+            </svg>
+          </button>
+          <button type="button" class="mini-ctrl-btn" id="mini-next-btn" aria-label="المقطع التالي">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <path d="M18 6h2v12h-2zM16 12L6 6v12z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation Bar (iOS Tab Bar) -->
+    <nav class="tab-bar tab-bar-4" aria-label="التنقل الرئيسي">
+      <button type="button" class="tab-item active" data-tab="library" id="tab-btn-library">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18V5l12-2v13"></path>
+          <circle cx="6" cy="18" r="3"></circle>
+          <circle cx="18" cy="16" r="3"></circle>
+        </svg>
+        <span>المكتبة</span>
+      </button>
+      <button type="button" class="tab-item" data-tab="search" id="tab-btn-search">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <span>بحث</span>
+      </button>
+      <button type="button" class="tab-item" data-tab="download" id="tab-btn-download">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        <span>تحميل</span>
+      </button>
+      <button type="button" class="tab-item" data-tab="favorites" id="tab-btn-favorites">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+        </svg>
+        <span>المفضلة</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Full-Screen Now Playing Sheet -->
+  <div class="player-sheet" id="player-sheet" aria-hidden="true" role="dialog" aria-label="المشغل الكامل">
+    <div class="sheet-backdrop" id="sheet-backdrop"></div>
+    <div class="sheet-panel">
+      <div class="sheet-header">
+        <button type="button" class="icon-btn" id="close-player-btn" aria-label="إغلاق المشغل">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="sheet-header-label">
+          <span id="sheet-mode-label">قيد التشغيل الآن</span>
+          <span class="sleep-pill" id="sleep-badge" hidden></span>
+        </div>
+        <button type="button" class="icon-btn" id="sheet-export-btn" aria-label="حفظ الملف على الجهاز" title="حفظ الملف على الجهاز">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-artwork-stage">
+        <img id="sheet-cover" src="./assets/cover_nagham.jpg" alt="غلاف الأغنية" class="sheet-cover" />
+      </div>
+
+      <canvas id="visualizer-canvas" class="visualizer-canvas" width="320" height="44" aria-hidden="true"></canvas>
+
+      <div class="sheet-meta-row">
+        <div class="sheet-titles">
+          <h2 id="sheet-title">لا يوجد مقطع</h2>
+          <p id="sheet-artist">—</p>
+        </div>
+        <button type="button" class="icon-btn fav-btn" id="sheet-fav-btn" aria-label="إضافة إلى المفضلة">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="scrub-section">
+        <input type="range" id="seek-slider" min="0" max="1000" value="0" aria-label="موضع التشغيل" />
+        <div class="time-row tabular">
+          <span id="current-time">0:00</span>
+          <span id="remaining-time">-0:00</span>
+        </div>
+      </div>
+
+      <div class="transport-row">
+        <button type="button" class="transport-btn secondary" id="shuffle-btn" aria-label="تشغيل عشوائي" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="16 3 21 3 21 8"></polyline>
+            <line x1="4" y1="20" x2="21" y2="3"></line>
+            <polyline points="21 16 21 21 16 21"></polyline>
+            <line x1="15" y1="15" x2="21" y2="21"></line>
+            <line x1="4" y1="4" x2="9" y2="9"></line>
+          </svg>
+        </button>
+
+        <button type="button" class="transport-btn" id="prev-btn" aria-label="المقطع السابق">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
+            <path d="M4 6h2v12H4zM8 12l10-6v12z"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="transport-btn primary-play" id="main-play-btn" aria-label="تشغيل أو إيقاف">
+          <svg class="icon-play" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v14l11-7-11-7z"></path>
+          </svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true" hidden>
+            <rect x="6" y="4" width="4.5" height="16" rx="1.4"></rect>
+            <rect x="13.5" y="4" width="4.5" height="16" rx="1.4"></rect>
+          </svg>
+        </button>
+
+        <button type="button" class="transport-btn" id="next-btn" aria-label="المقطع التالي">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
+            <path d="M18 6h2v12h-2zM16 12L6 6v12z"></path>
+          </svg>
+        </button>
+
+        <button type="button" class="transport-btn secondary" id="repeat-btn" aria-label="تكرار" data-mode="off">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="17 1 21 5 17 9"></polyline>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+            <polyline points="7 23 3 19 7 15"></polyline>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+          </svg>
+          <span class="repeat-one-dot" id="repeat-one-badge" hidden>1</span>
+        </button>
+      </div>
+
+      <div class="sheet-utilities">
+        <div class="volume-control">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          </svg>
+          <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="1" aria-label="مستوى الصوت" />
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </div>
+
+        <div class="chip-actions">
+          <button type="button" class="utility-chip" id="speed-btn" aria-label="سرعة التشغيل">
+            <span>السرعة</span>
+            <strong id="speed-label" dir="ltr">1.0×</strong>
+          </button>
+          <button type="button" class="utility-chip" id="sleep-btn" aria-label="مؤقت النوم">
+            <span>مؤقت النوم</span>
+            <strong id="sleep-label">إيقاف</strong>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <audio id="audio-el" preload="metadata" playsinline></audio>
+  <script src="./app.js"></script>
+</body>
+</html>
